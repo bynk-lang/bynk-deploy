@@ -292,8 +292,10 @@ rollback happened.
   raised over stored data, contract skew, a changed Durable Object class set,
   rotated secrets, a gradual split in progress, or a version with no
   `BYNK_DEPLOY_FACTS` record. The action then writes an `::error::`, leaves the
-  release live, sets `reverted` to `false`, and puts the reason in
-  `revert-refused-reason`. Use those outputs to notify someone or open an issue.
+  release live, sets `reverted` to `false`, and puts each refused check's code
+  and reason (`bynk.revert.contract_skew: …`) in `revert-refused-reason`. When
+  the revert fails instead, such as on a Cloudflare error, that output holds the
+  error, and the log says which Workers had already gone back. Use those outputs to notify someone or open an issue.
 - **A schema bump is refused straight after the deploy.** Within the 30-minute
   settling margin after a live deploy, Bynk can't tell whether a Durable Object
   class holds data, so it refuses to revert a deploy that raised its schema
