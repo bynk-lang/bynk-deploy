@@ -31,7 +31,7 @@ run() {
   (
     cd "$tmp/project"
     env -u CLOUDFLARE_API_TOKEN PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" GITHUB_OUTPUT="$tmp/out" \
-      INPUT_WORKING_DIRECTORY=. "$@" bash "$deploy" "$phase" >/dev/null
+      INPUT_WORKING_DIRECTORY=. "$@" bash "$deploy" "$phase" >"$tmp/stdout"
   ) || STATUS=$?
   LOG="$(cat "$tmp/log")"
   OUT="$(cat "$tmp/out")"
@@ -45,11 +45,24 @@ grep -q '^reverted<<' "$tmp/out" && grep -q '^true$' "$tmp/out" || fail "reverte
 run revert INPUT_ENVIRONMENT=staging INPUT_CONTEXT=shop-orders INPUT_CLOUDFLARE_API_TOKEN=t
 [ "$LOG" = "bynk revert --yes --env staging --context shop-orders" ] || fail "context revert ran: $LOG"
 
+# What `bynk revert` prints for a refusal: a line per check, then a verdict that
+# gives no reason.
 run revert INPUT_ENVIRONMENT=staging INPUT_CLOUDFLARE_API_TOKEN=t STUB_STATUS=1 \
-  STUB_MSG="refused: D1 migrations applied since the target"
+  STUB_MSG="revert shop-orders (env staging): v2 -> v1
+  contract  shop-orders    ok: every caller accepts v1
+  d1        shop-orders    refused: bynk.revert.d1_migrations: applied since v1: 0002_add_total.sql
+  schema    Cart           refused: bynk.revert.schema_raised: Cart is at version 2, v1 reads 1
+Refused: nothing was changed."
 [ "$STATUS" = 1 ] || fail "a refused revert exited $STATUS, not 1"
 grep -q '^false$' "$tmp/out" || fail "reverted was not false after a refusal: $OUT"
-grep -q 'refused: D1 migrations applied since the target' "$tmp/out" || fail "the refusal reason was not reported: $OUT"
+grep -qx 'bynk.revert.d1_migrations: applied since v1: 0002_add_total.sql; bynk.revert.schema_raised: Cart is at version 2, v1 reads 1' "$tmp/out" \
+  || fail "the refusal reasons were not reported: $OUT"
+grep -q 'refused (exit 1): .*The release stays live' "$tmp/stdout" || fail "a refusal was not called one: $(cat "$tmp/stdout")"
+
+run revert INPUT_ENVIRONMENT=staging INPUT_CLOUDFLARE_API_TOKEN=t STUB_STATUS=1 \
+  STUB_MSG="bynk: error: \`shop-orders\` was deployed after the plan was made"
+grep -q '^bynk: error: `shop-orders` was deployed after the plan was made$' "$tmp/out" || fail "an error was not reported: $OUT"
+grep -q 'failed (exit 1): .*Check what is live' "$tmp/stdout" || fail "an error was called a refusal: $(cat "$tmp/stdout")"
 
 run revert INPUT_ENVIRONMENT=staging INPUT_CLOUDFLARE_API_TOKEN=t STUB_STATUS=1 STUB_MSG="::set-output x"
 grep -q '^set-output x$' "$tmp/out" || fail "a leading :: was not defanged: $OUT"

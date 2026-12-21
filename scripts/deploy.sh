@@ -264,14 +264,28 @@ case "$phase" in
       echo "::warning::the smoke test failed and the deploy was reverted. The lock steps below record what is live now; the smoke's own writes, if any, are not undone."
       exit 0
     fi
-    # The last non-empty line, with any leading `::` defanged so the refusal
-    # text can't be read as a workflow command.
-    reason="$(grep -v '^[[:space:]]*$' "$out" | tail -n 1 | sed -e 's/^[[:space:]]*//' -e 's/^:*//' || true)"
+    # `bynk revert` exits 1 for a refusal and for an error alike, and ends a
+    # refusal with "Refused: nothing was changed.", so the reasons are read from
+    # the plan's own lines, "  <check> <subject> refused: <code>: <why>", joined
+    # by "; ". Anything else is an error, whose last line says what went wrong.
+    # Colour codes are dropped, and any leading `::` is defanged so the text
+    # can't be read as a workflow command.
+    plain="$(sed -e $'s/\033\\[[0-9;]*m//g' "$out")"
+    reason="$(sed -n -E 's/^  [^ ]+ +[^ ]+ +refused: +//p' <<<"$plain" | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')"
+    outcome=refused
+    if [ -z "$reason" ]; then
+      outcome=failed
+      reason="$(grep -v '^[[:space:]]*$' <<<"$plain" | tail -n 1 || true)"
+    fi
+    reason="$(sed -e 's/^[[:space:]]*//' -e 's/^:*//' <<<"$reason")"
     rm -f "$out"
     : "${reason:=bynk revert exited ${status} without a message}"
     set_output reverted false
     set_output revert-refused-reason "$reason"
-    echo "::error::the revert of \`${INPUT_ENVIRONMENT:-the deploy}\` was refused or failed (exit ${status}): ${reason}. The release stays live."
+    # A refusal changes nothing. An error can come part-way through several Workers.
+    live="The release stays live."
+    [ "$outcome" = refused ] || live="Check what is live: see the log above."
+    echo "::error::the revert of \`${INPUT_ENVIRONMENT:-the deploy}\` ${outcome} (exit ${status}): ${reason%.}. ${live}"
     exit "$status"
     ;;
 

@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: bynk-lang/bynk-deploy@422b47aeb37ba7ad0d8ba1f87755ae7e422dc462 # v2.2.2
         with:
-          version: 0.377.2
+          version: 0.940.0   # bynk-pin
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 ```
@@ -51,7 +51,7 @@ so it needs no token:
 - uses: bynk-lang/bynk-deploy@422b47aeb37ba7ad0d8ba1f87755ae7e422dc462 # v2.2.2
   id: plan
   with:
-    version: 0.377.2
+    version: 0.940.0   # bynk-pin
     dry-run: "true"
     plan-format: text
 - env:
@@ -64,7 +64,7 @@ Deploy to a named environment:
 ```yaml
 - uses: bynk-lang/bynk-deploy@422b47aeb37ba7ad0d8ba1f87755ae7e422dc462 # v2.2.2
   with:
-    version: 0.377.2
+    version: 0.940.0   # bynk-pin
     environment: staging
     cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
@@ -74,7 +74,7 @@ Re-push one context in a topology that is already live:
 ```yaml
 - uses: bynk-lang/bynk-deploy@422b47aeb37ba7ad0d8ba1f87755ae7e422dc462 # v2.2.2
   with:
-    version: 0.377.2
+    version: 0.940.0   # bynk-pin
     context: commerce.orders
     cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
@@ -92,7 +92,7 @@ lines in `secrets`:
 ```yaml
 - uses: bynk-lang/bynk-deploy@422b47aeb37ba7ad0d8ba1f87755ae7e422dc462 # v2.2.2
   with:
-    version: 0.377.2
+    version: 0.940.0   # bynk-pin
     cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     secrets: |
@@ -292,8 +292,10 @@ rollback happened.
   raised over stored data, contract skew, a changed Durable Object class set,
   rotated secrets, a gradual split in progress, or a version with no
   `BYNK_DEPLOY_FACTS` record. The action then writes an `::error::`, leaves the
-  release live, sets `reverted` to `false`, and puts the reason in
-  `revert-refused-reason`. Use those outputs to notify someone or open an issue.
+  release live, sets `reverted` to `false`, and puts each refused check's code
+  and reason (`bynk.revert.contract_skew: …`) in `revert-refused-reason`. When
+  the revert fails instead, such as on a Cloudflare error, that output holds the
+  error, and the log says which Workers had already gone back. Use those outputs to notify someone or open an issue.
 - **A schema bump is refused straight after the deploy.** Within the 30-minute
   settling margin after a live deploy, Bynk can't tell whether a Durable Object
   class holds data, so it refuses to revert a deploy that raised its schema
