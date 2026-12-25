@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: bynk-lang/bynk-deploy@cfe3ca4cd0eb13234729d46cbd8dbd54c2311f91 # v2.3.0
         with:
-          version: 1.0.0   # bynk-pin
+          version: 1.1.0   # bynk-pin
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 ```
@@ -51,7 +51,7 @@ so it needs no token:
 - uses: bynk-lang/bynk-deploy@cfe3ca4cd0eb13234729d46cbd8dbd54c2311f91 # v2.3.0
   id: plan
   with:
-    version: 1.0.0   # bynk-pin
+    version: 1.1.0   # bynk-pin
     dry-run: "true"
     plan-format: text
 - env:
@@ -64,7 +64,7 @@ Deploy to a named environment:
 ```yaml
 - uses: bynk-lang/bynk-deploy@cfe3ca4cd0eb13234729d46cbd8dbd54c2311f91 # v2.3.0
   with:
-    version: 1.0.0   # bynk-pin
+    version: 1.1.0   # bynk-pin
     environment: staging
     cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
@@ -74,7 +74,7 @@ Re-push one context in a topology that is already live:
 ```yaml
 - uses: bynk-lang/bynk-deploy@cfe3ca4cd0eb13234729d46cbd8dbd54c2311f91 # v2.3.0
   with:
-    version: 1.0.0   # bynk-pin
+    version: 1.1.0   # bynk-pin
     context: commerce.orders
     cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
@@ -92,7 +92,7 @@ lines in `secrets`:
 ```yaml
 - uses: bynk-lang/bynk-deploy@cfe3ca4cd0eb13234729d46cbd8dbd54c2311f91 # v2.3.0
   with:
-    version: 1.0.0   # bynk-pin
+    version: 1.1.0   # bynk-pin
     cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     secrets: |
