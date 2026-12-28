@@ -262,9 +262,14 @@ step's `env:`. The `secrets` input goes to the Workers, not to the runner.
   write too; keep it for a staging target.
 - **A production target can't be smoked.** `--against` refuses a target marked
   `production = true`, and the action doesn't work around that.
-- **A pass doesn't prove the new release works.** The smoke runs straight after
-  the deploy, when some of Cloudflare's servers still answer with the previous
-  version ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)).
+- **Only the new release may answer, from Bynk 1.3.0.** For some seconds after a
+  deploy, some of Cloudflare's servers still answer with the previous version.
+  The action adds `--deployed <environment>`, so an answer counts only from the
+  build just deployed, and the smoke waits up to two minutes for it. An older
+  Bynk can't tell, so a broken release can pass
+  ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)). Two deploys that
+  differ only in a secret, a variable or a TypeScript binding count as the same
+  build.
 - **It covers the whole target.** With `context`, only that context is
   deployed, but the smoke still calls every Worker the target lists.
 - **It needs Bynk 0.512.9 or later** (setup-bynk v2 installs `bynk` and `bynk-lsp`, not `bynkc`). Pin an earlier bynk-deploy release for older Bynk versions.
@@ -275,12 +280,11 @@ step's `env:`. The `secrets` input goes to the Workers, not to the runner.
 
 ## Reverting a failed smoke
 
-> **Experimental.** The revert itself works against a live account, and so
-> does its refusal after a schema change (checked with Bynk 1.2.0). The smoke that triggers it can miss a broken
-> release, though: it runs while some of Cloudflare's servers still answer with
-> the previous version, so a broken release can pass and stay live
-> ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)). Don't rely on it
-> as your only check.
+> **Experimental, and use Bynk 1.3.0 or later.** With an older Bynk the smoke that
+> triggers the revert can pass a broken release, answered by the previous version
+> ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)), and `bynk revert`
+> refuses most releases of a Worker with no agents
+> ([bynk#5704](https://github.com/bynk-lang/bynk/issues/5704)).
 
 With `revert-on-smoke-failure: "true"` (it needs `smoke: "true"`), a smoke that
 fails after a successful real deploy is followed by
@@ -369,7 +373,7 @@ The driver doesn't report Worker URLs. Wrangler prints them in the log.
    after `--`) before anything touches Cloudflare.
 5. **Deploy** (unless `dry-run`): `bynk deploy --yes …`.
 6. **Smoke** (if `smoke`, after a successful deploy): `bynk test --smoke
-   --against <target>`.
+   --against <target>`, with `--deployed <environment>` from Bynk 1.3.0.
 7. **Revert** (if `revert-on-smoke-failure`, after a failed smoke):
    `bynk revert --env <environment> --yes`.
 8. Check `bynk.deploy.lock` and warn if it changed (unless `dry-run`).

@@ -18,6 +18,7 @@ cat >"$tmp/bin/bynk" <<'STUB'
 if [ "$*" = "test --help" ]; then
   echo "      --against <TARGET>"
   [ "$STUB_SMOKE" = 1 ] && echo "      --smoke"
+  [ "${STUB_DEPLOYED:-0}" = 1 ] && echo "      --deployed <ENVIRONMENT>"
   exit 0
 fi
 echo "bynk $*" >>"$STUB_LOG"
@@ -45,6 +46,13 @@ run smoke INPUT_ENVIRONMENT=staging
 
 run smoke INPUT_ENVIRONMENT=staging INPUT_SMOKE_TARGET=preview INPUT_SMOKE_UNSAFE=true
 [ "$LOG" = "bynk test --smoke --against preview --smoke-unsafe" ] || fail "smoke-target and smoke-unsafe ran: $LOG"
+
+# A Bynk that can take answers only from the new build is asked to, for the
+# environment deployed, not the target's name.
+run smoke INPUT_ENVIRONMENT=staging INPUT_SMOKE_TARGET=preview STUB_DEPLOYED=1
+[ "$LOG" = "bynk test --smoke --against preview --deployed staging" ] || fail "with --deployed ran: $LOG"
+run smoke INPUT_SMOKE_TARGET=preview STUB_DEPLOYED=1
+[ "$LOG" = "bynk test --smoke --against preview --deployed default" ] || fail "with --deployed and no environment ran: $LOG"
 
 run smoke INPUT_SMOKE_TARGET=preview STUB_STATUS=3
 [ "$STATUS" = 3 ] || fail "a failing smoke exited $STATUS, not 3"
