@@ -262,6 +262,9 @@ step's `env:`. The `secrets` input goes to the Workers, not to the runner.
   write too; keep it for a staging target.
 - **A production target can't be smoked.** `--against` refuses a target marked
   `production = true`, and the action doesn't work around that.
+- **A pass doesn't prove the new release works.** The smoke runs straight after
+  the deploy, when some of Cloudflare's servers still answer with the previous
+  version ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)).
 - **It covers the whole target.** With `context`, only that context is
   deployed, but the smoke still calls every Worker the target lists.
 - **It needs Bynk 0.512.9 or later** (setup-bynk v2 installs `bynk` and `bynk-lsp`, not `bynkc`). Pin an earlier bynk-deploy release for older Bynk versions.
@@ -272,9 +275,12 @@ step's `env:`. The `secrets` input goes to the Workers, not to the runner.
 
 ## Reverting a failed smoke
 
-> **Experimental.** `bynk revert` uses Cloudflare's own rollback (ADR 0754), which
-> hasn't yet been exercised against a live account. Try this input on a
-> non-critical Worker first.
+> **Experimental.** The revert itself works against a live account, and so
+> does its refusal after a schema change (checked with Bynk 1.2.0). The smoke that triggers it can miss a broken
+> release, though: it runs while some of Cloudflare's servers still answer with
+> the previous version, so a broken release can pass and stay live
+> ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)). Don't rely on it
+> as your only check.
 
 With `revert-on-smoke-failure: "true"` (it needs `smoke: "true"`), a smoke that
 fails after a successful real deploy is followed by
@@ -300,13 +306,17 @@ rollback happened.
   settling margin after a live deploy, Bynk can't tell whether a Durable Object
   class holds data, so it refuses to revert a deploy that raised its schema
   version. That is the safe answer, not a bug.
+- **A first deploy can't be reverted.** With no earlier deployment to go back
+  to, the revert is refused (`bynk.revert.history_unplaceable`) and the release
+  stays live.
 - **A revert undoes code, not data.** With `smoke-unsafe: "true"`, whatever the
   smoke wrote stays written.
 - **The lock steps still run** after a revert, so the lock pull request (or
   `lock-changed`) reflects what is live, since `bynk revert` rewrites the
   reverted Workers' contract records.
-- **Credentials.** The revert's dry run reads Cloudflare, and D1 when a D1
-  database is bound, so the deploy token should already cover it.
+- **Credentials.** The revert uses the deploy's token. It needs "Workers
+  Scripts: Edit", which the deploy needs too, and D1 read access when a D1
+  database is bound.
 - **It needs a Bynk release with `bynk revert`.** With an older one, the plan
   step fails saying so, before anything is deployed.
 
