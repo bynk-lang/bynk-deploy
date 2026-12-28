@@ -217,6 +217,14 @@ case "$phase" in
     if [ "${INPUT_SMOKE_UNSAFE:-false}" = "true" ]; then
       args+=(--smoke-unsafe)
     fi
+    # Take answers only from what this job deployed (#79): for the first seconds
+    # after a deploy some requests still reach the version before it. A Bynk
+    # without the option runs the smoke as before.
+    if [[ "$(bynk test --help 2>/dev/null || true)" == *--deployed* ]]; then
+      args+=(--deployed "${INPUT_ENVIRONMENT:-default}")
+    else
+      echo "::notice::this Bynk's smoke test can't tell which version answered, so a broken release can pass just after a deploy; 1.3.0 or later can"
+    fi
     echo "::group::bynk test ${args[*]}"
     trap 'echo "::endgroup::"' EXIT
     status=0
