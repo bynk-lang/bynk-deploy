@@ -266,10 +266,8 @@ step's `env:`. The `secrets` input goes to the Workers, not to the runner.
   deploy, some of Cloudflare's servers still answer with the previous version.
   The action adds `--deployed <environment>`, so an answer counts only from the
   build just deployed, and the smoke waits up to two minutes for it. An older
-  Bynk can't tell, so a broken release can pass
-  ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)). Two deploys that
-  differ only in a secret, a variable or a TypeScript binding count as the same
-  build.
+  Bynk can't tell, so a broken release can pass. Two deploys that differ only in
+  a secret, a variable or a TypeScript binding count as the same build.
 - **It covers the whole target.** With `context`, only that context is
   deployed, but the smoke still calls every Worker the target lists.
 - **It needs Bynk 0.512.9 or later** (setup-bynk v2 installs `bynk` and `bynk-lsp`, not `bynkc`). Pin an earlier bynk-deploy release for older Bynk versions.
@@ -280,10 +278,9 @@ step's `env:`. The `secrets` input goes to the Workers, not to the runner.
 
 ## Reverting a failed smoke
 
-> **Experimental, and use Bynk 1.3.0 or later.** With an older Bynk the smoke that
-> triggers the revert can pass a broken release, answered by the previous version
-> ([#79](https://github.com/bynk-lang/bynk-deploy/issues/79)), and `bynk revert`
-> refuses most releases of a Worker with no agents
+> **Use Bynk 1.3.0 or later.** With an older Bynk the smoke that triggers the
+> revert can pass a broken release, answered by the previous version, and
+> `bynk revert` refuses most releases of a Worker with no agents
 > ([bynk#5704](https://github.com/bynk-lang/bynk/issues/5704)).
 
 With `revert-on-smoke-failure: "true"` (it needs `smoke: "true"`), a smoke that
@@ -297,6 +294,9 @@ scoped with `--context <context>` when `context` is set. The job fails anyway,
 so a reverted deploy is still red. The `reverted` output says whether the
 rollback happened.
 
+- **A revert takes a moment to reach everyone.** Like a deploy, it is live at
+  once in Cloudflare's records, but some requests still get the failed release for
+  a while. In live checks that lasted between 20 and 75 seconds.
 - **A revert can be refused.** `bynk revert` refuses rather than roll back
   unsafely: D1 migrations applied since the target, an agent schema version
   raised over stored data, contract skew, a changed Durable Object class set,
@@ -346,7 +346,7 @@ rollback happened.
 | `smoke` | `false` | After a successful real deploy, run `bynk test --smoke --against <target>` and fail the job if a case fails. See [Smoke-testing the deploy](#smoke-testing-the-deploy). Must be `true` or `false`. |
 | `smoke-target` | `""` | The `[test.targets]` name to smoke. Empty uses `environment`. |
 | `smoke-unsafe` | `false` | `--smoke-unsafe`: also call routes that write. Must be `true` or `false`. |
-| `revert-on-smoke-failure` | `false` | Experimental. After a failed smoke, run `bynk revert --env <environment> --yes`, then fail the job anyway. Needs `smoke: "true"`. See [Reverting a failed smoke](#reverting-a-failed-smoke). Must be `true` or `false`. |
+| `revert-on-smoke-failure` | `false` | After a failed smoke, run `bynk revert --env <environment> --yes`, then fail the job anyway. Needs `smoke: "true"`. See [Reverting a failed smoke](#reverting-a-failed-smoke). Must be `true` or `false`. |
 | `github-token` | `${{ github.token }}` | Token for setup-bynk. |
 
 ## Outputs
