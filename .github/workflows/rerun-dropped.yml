@@ -1,0 +1,65 @@
+name: Re-run dropped jobs
+
+# GitHub drops a hosted job it can't place within about 15 minutes ("The job was
+# not acquired by Runner of type hosted even after multiple attempts"), and
+# macOS runners often run short. The job ends `cancelled`, with no runner and no
+# step run. This re-runs a run that failed only for that reason, up to four
+# attempts in all. A job that ran and failed is never re-run, and nor is a run
+# that someone cancelled (its own conclusion is `cancelled`).
+#
+# bynk-deploy, bynk-dev, bynk-ci and setup-bynk each have a copy of this file;
+# bynk has its own (ci-rerun.yml). Change the copies together.
+#
+# `workflow_run` runs this file as it stands on the default branch. The job
+# checks out nothing, and takes everything it reads from the event as `env:`.
+on:
+  workflow_run:
+    workflows: ["Test", "Bynk canary"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: Re-run jobs that never got a runner
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.run_attempt < 4
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # re-run the jobs
+      contents: read # read the branch's head
+    steps:
+      - name: Decide, and re-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # Dropped: no step run and no runner. A job skipped or cancelled
+          # because of one has no steps either, so it doesn't count against.
+          dropped="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '
+            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")
+              | {name, dropped: ((.conclusion == "cancelled" or .conclusion == "abandoned")
+                  and (.steps | length) == 0 and (.runner_id // 0) == 0)}]
+            | if length > 0 and all(.dropped) then map(.name) | join(", ") else "" end')"
+          if [ -z "$dropped" ]; then
+            echo "::notice::No re-run: a job ran and did not pass, or none was dropped."
+            exit 0
+          fi
+          # A commit that is no longer its branch's head has a newer run.
+          if [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; then
+            head="$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha 2>/dev/null || true)"
+            if [ "$head" != "$SHA" ]; then
+              echo "::notice::No re-run: $SHA is no longer the head of its branch."
+              exit 0
+            fi
+          fi
+          gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/rerun-failed-jobs" > /dev/null
+          echo "::notice::Re-running, never given a runner: $dropped"
