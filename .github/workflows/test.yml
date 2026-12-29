@@ -39,7 +39,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # The macOS leg runs on an Intel Mac: GitHub often has no arm64 one to give,
+    # and drops the job after 15 minutes. It keeps the name `macos-latest`, which
+    # the ruleset requires. setup-bynk tests the arm64 install.
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Choose the Bynk version
