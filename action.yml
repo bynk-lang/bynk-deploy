@@ -119,14 +119,15 @@ inputs:
     default: "false"
   revert-on-smoke-failure:
     description: >-
-      Experimental. When the smoke test fails after a successful real deploy,
-      run `bynk revert --env <environment> --yes` (with `--context` when
+      When the smoke test fails after a successful real deploy, run
+      `bynk revert --env <environment> --yes` (with `--context` when
       `context` is set), then fail the job anyway. `bynk revert` refuses
       rather than roll back unsafely; a refusal leaves the release live and
       is reported in `revert-refused-reason`. A revert straight after a deploy
       that raised an agent schema version is always refused, and a revert
       does not undo the smoke's writes. Needs `smoke: "true"` and a Bynk
-      release with `bynk revert`.
+      release with `bynk revert`; use 1.3.0 or later, since an older one can
+      miss a broken release or refuse to revert it.
     required: false
     default: "false"
   github-token:
